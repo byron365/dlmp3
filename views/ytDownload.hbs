@@ -20,12 +20,12 @@
                 <div class="card mb-3 infoVideoCnt diseabled">
                     <div class="row g-0">
                         <div class="col-md-4 thumbnail">
-                            <img id="thumbnail" src="..." class="img-fluid rounded-start" alt="Load Image...">
+                            <img id="thumbnail" class="img-fluid rounded-start" alt="Load Image...">
                         </div>
                         <div class="col-md-8">
                             <div class="card-body infoVideoReq">
                                 <h5 class="card-title" id="VideoTitle">Video Title</h5>
-                                <p class="card-text" id="author">Athor:</p>
+                                <p class="card-text" id="author">Author:</p>
                                 <p class="card-text" id="category">Category:</p>
                                 <p class="card-text" id="duration">Duration:</p>
                                 <div class="btnCnt"> 
@@ -40,7 +40,6 @@
 
                                         <select name="calidadOp" id="calidadOp" class="btn formatOpV"></select>
                                     {{else}}
-                                        <input type="hidden" name="calidadOp" id="calidOp">
                                         <select name="formatOp" id="formatOp" class="btn">
                                             <option value="mp3">mp3</option>
                                             <option value="wma">wma</option>
@@ -68,4 +67,5 @@
 </div>
 
 {{!--Scripts--}}
+<script src="/js/common.js"></script>
 <script src="/js/downloadTools.js"></script>
