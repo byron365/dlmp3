@@ -1,280 +1,114 @@
 let url = document.getElementById('url');
 let reqButton = document.getElementById('reqButton');
-let errorText = document.getElementById('errorText');
-let alertCnt = document.getElementById('alertCnt');
 let warningCnt = document.getElementById('warningCnt');
 let warningMsg = document.getElementById('warningMsg');
-let reqNres = document.getElementsByClassName('reqNres');
-
-let thumbnail = document.getElementById('thumbnail');
-let VideoTitle = document.getElementById('VideoTitle');
-let author = document.getElementById('author');
-let category = document.getElementById('category');
-let duration = document.getElementById('duration');
 
 let formatOp = document.getElementById('formatOp');
 let preDownloadBtn = document.getElementById('preDownloadBtn');
 let downloadBtn = document.getElementById('downloadBtn');
 let downloadOther = document.getElementById('downloadOther');
-let calidadOp = document.getElementById('calidadOp');
+let calidadOp = document.getElementById('calidadOp'); //Solo existe en la herramienta de video
 
-let titlePage = document.getElementById('titlePage');
-let infoVideoCnt = document.getElementsByClassName('infoVideoCnt');
-let processingLabel = document.getElementById('processingLabel');
+let isVideoTool = calidadOp != null;
+let data = {};
+let result;
 
 //Eventos del input
-let isOnReq = false;
 url.value = '';
-reqButton.disabled = true;
-url.addEventListener('keypress', ()=>{
-    //Aqui se filtrara
-    if(url.value != '' && isOnReq == false){
-        //Si no esta vacio
-        reqButton.disabled = false;
-    }else{
-        reqButton.disabled = true;
-    }
+url.addEventListener('input', ()=>{
+    reqButton.disabled = url.value.trim() == '';
 })
-
-url.addEventListener('mousemove', ()=>{
-    //Aqui se filtrara
-    if(url.value != '' && isOnReq == false){
-        //Si no esta vacio
-        reqButton.disabled = false;
-    }else{
-        reqButton.disabled = true;
-    }
-})
-
-url.addEventListener('focusout', ()=>{
-    //Aqui se filtrara
-    if(url.value != '' && isOnReq == false){
-        //Si no esta vacio
-        reqButton.disabled = false;
-    }else{
-        reqButton.disabled = true;
-    }
+url.addEventListener('keydown', ev =>{
+    if(ev.key == 'Enter') reqButton.click();
 })
 
 //Evento del boton de comenzar
-var data = {}
 reqButton.addEventListener('click', async ()=>{
-    if(url.value != ''){
-        data = {'url': url.value}
-        reqButton.disabled = true;
-        isOnReq = true;
-        isLoading(true,processingLabel,2500);
-        var res = await reqFunction('/tools/getinfo', 'POST', data)
-        .then(v =>{
-            //console.log(v);
-            if(v.errors){
-                //Hay errores
-                isOnReq = false;
-                alertCnt.style.visibility = 'visible';
-                errorText.innerHTML = `<strong>Error!</strong> ${v.errors[0].error}`;
-    
-                isLoading(false,processingLabel,2500);
-            }else{
-                //Mostrando informacion
-    
-                isLoading(false,processingLabel,2500);
-                if(v.info.isLiveContent){
-                    warningCnt.style.visibility = 'visible';
-                    warningMsg.innerHTML = `<strong>Is a Live!</strong> \nWhen the live ends, you can download it <a href="/tools/yttoaudio">Try other</a>`;
-                    setTimeout(()=>{
-                        warningCnt.style.visibility = 'hidden';
-                    }, 10000);
-                    preDownloadBtn.disabled = true;
-                }
-                data.isLiveContent = v.info.isLiveContent;
-                reqNres[0].style.transform = 'translateY(-40vh)';
-                infoVideoCnt[0].style.visibility = 'visible';
-                VideoTitle.innerHTML = v.info.title;
-                thumbnail.setAttribute('src', `${v.info.thumbnails[v.info.thumbnails.length-1].url}`);
-                author.innerHTML = `<strong>Author:</strong> ${v.info.author}`;
-                category.innerHTML = `<strong>Category:</strong> ${v.info.category}`;
-                duration.innerHTML = `<strong>Duration:</strong> ${convertSec(v.info.durationSec)}`;
-                if(location.href.includes('yttovideo')){
-                    v.info.qualityLabels.map(x =>{
-                        if(!calidadOp.innerHTML.includes(`<option value="${x.quality}">${x.quality}</option>`)){
-                            calidadOp.innerHTML = calidadOp.innerHTML + `<option value="${x.quality}">${x.quality}</option>`;
-                        }
-                    })
-                }
-                
-
-            }
-        }).catch(e =>{
-
-            isLoading(false,processingLabel,2500);
-            isOnReq = false;
-            alertCnt.style.visibility = 'visible';
-            if(location.href.includes('yttovideo')){
-                errorText.innerHTML = `<strong>Error!</strong> Something is wrong, please try <a href="/tools/yttovideo">again</a>`;
-            }else{
-                errorText.innerHTML = `<strong>Error!</strong> Something is wrong, please try <a href="/tools/yttoaudio">again</a>`;
-            }
-        })
-    }else{
-        reqButton.disabled = true;
+    hideError();
+    reqButton.disabled = true;
+    isLoading(true, 'Loading...');
+    try{
+        data.url = url.value.trim();
+        let {info} = await reqFunction('/tools/getinfo', 'POST', data);
+        showInfo(info);
+        url.disabled = true;
+    }catch(e){
+        showError(e.message);
+        reqButton.disabled = false;
     }
+    isLoading(false);
 })
+
+//Mostrando informacion
+function showInfo(info){
+    document.getElementById('VideoTitle').textContent = info.title;
+    document.getElementById('thumbnail').src = info.thumbnail;
+    setLabel('author', 'Author', info.author);
+    setLabel('category', 'Category', info.category);
+    setLabel('duration', 'Duration', convertSec(info.durationSec));
+
+    if(isVideoTool){
+        calidadOp.replaceChildren(...info.qualities.map(q => new Option(q.label, q.height)));
+    }
+    if(info.isLiveContent){
+        showWarning('Is a Live! When the live ends, you can download it');
+        preDownloadBtn.disabled = true;
+    }
+    document.querySelector('.reqNres').classList.add('showInfo');
+}
+
+function setLabel(id, label, value){
+    let strong = document.createElement('strong');
+    strong.textContent = `${label}:`;
+    document.getElementById(id).replaceChildren(strong, ` ${value}`);
+}
+
+function showWarning(msg){
+    warningMsg.textContent = msg;
+    warningCnt.style.visibility = msg ? 'visible' : 'hidden';
+}
 
 //Eventos para los formatos de video
 formatOp.addEventListener('change',()=>{
-    if(formatOp.value == "mov" || formatOp.value == "mkv"){
-        warningCnt.style.visibility = "visible";
-        warningMsg.innerHTML = "Some formats such as <strong>mov</strong> and <strong>mkv</strong> may take longer to convert."
-    }else{
-        warningCnt.style.visibility = "hidden";
-        warningMsg.innerHTML = "";
-    }
+    let isSlow = ['avi', 'wmv', 'mov'].includes(formatOp.value);
+    showWarning(isSlow ? `The ${formatOp.value} format may take longer to convert.` : '');
 })
 
 //Eventos para realizar la peticion de descarga
-preDownloadBtn.addEventListener('click', ()=>{
-    data.format = formatOp.value;
-    preDownloadBtn.style.backgroundColor = '##ff9f1a';
-    preDownloadBtn.innerHTML = 'Processing...';
+preDownloadBtn.addEventListener('click', async ()=>{
+    hideError();
     preDownloadBtn.disabled = true;
-    
-    let ruta;
-    if(!location.href.includes('yttovideo')){
-        ruta = "/tools/dlAudio";
-    }else{
-        ruta = "/tools/dlVideo";
-        data.calidad = calidadOp.value;
+    isLoading(true, 'Processing...');
+    try{
+        data.format = formatOp.value;
+        if(isVideoTool) data.calidad = calidadOp.value;
+        result = await reqFunction(isVideoTool ? '/tools/dlVideo' : '/tools/dlAudio', 'POST', data);
+
+        showWarning('');
+        preDownloadBtn.style.display = 'none';
+        formatOp.style.display = 'none';
+        if(isVideoTool) calidadOp.style.display = 'none';
+        downloadBtn.style.display = 'inline-block';
+        downloadOther.style.display = 'inline-block';
+        downloadBtn.setAttribute('href', `/tools/downloadFile/${result.id}`);
+    }catch(e){
+        showError(e.message);
+        preDownloadBtn.disabled = false;
     }
-
-    isLoading(true,processingLabel,2500);
-
-    reqFunction(ruta, 'POST', data)
-    .then(v =>{
-        if(v.errors){
-            //Hay errores
-            alertCnt.style.visibility = 'visible';
-            errorText.innerHTML = `<strong>Error!</strong> ${v.errors[0].error}`;
-
-            isLoading(false,processingLabel,2500);
-        }else{
-            //console.log(v);
-
-            isLoading(false,processingLabel,2500);
-            preDownloadBtn.style.display = 'none';
-            formatOp.style.display = 'none';
-            downloadBtn.style.display = 'inline-block';
-            downloadOther.style.display = 'inline-block';
-            if(location.href.includes('yttovideo')){
-                downloadBtn.setAttribute('href', `/tools/downloadFile/${v.name}/${v.format}/true/false`);
-            }else{
-                downloadBtn.setAttribute('href', `/tools/downloadFile/${v.name}/${v.format}/false/false`);
-            }
-            data.format = v.format;
-            data.name = v.name;
-        }
-    }).catch(e =>{
-        isLoading(false,processingLabel,2500);
-        alertCnt.style.visibility = 'visible';
-        if(location.href.includes('yttovideo')){
-            errorText.innerHTML = `<strong>Error!</strong> Something is wrong, please try <a href="/tools/yttovideo">again</a>`;
-        }else{
-            errorText.innerHTML = `<strong>Error!</strong> Something is wrong, please try <a href="/tools/yttoaudio">again</a>`;
-        }
-    })
+    isLoading(false);
 })
-
-//Evento para cuando se cierra la alerta
-alertCnt.children[1].addEventListener('click', ()=>{
-    alertCnt.style.visibility = 'hidden';
-})
-
 
 //Evento para mandar la solicitud de eliminacion al precionar descargar otro
-downloadOther.addEventListener('click', ()=>{
-    let ruta;
-    if(location.href.includes('yttovideo')){
-        ruta = `/tools/deleteFile/${data.name}/${data.format}/true`;
-    }else{
-        ruta = `/tools/deleteFile/${data.name}/${data.format}/false`
-    }
-    reqFunction(ruta, 'DELETE', data)
-    .then(v =>{
-        //console.log(v.msg);
-        location.reload();
-    })
+downloadOther.addEventListener('click', async ()=>{
+    await reqFunction(`/tools/deleteFile/${result.id}`, 'DELETE').catch(() => {});
+    location.reload();
 })
 
-//Funcion para hacer peticiones
-async function reqFunction(url, method, data){
-    const response = await fetch(url,{
-        method:method,
-        mode:'cors',
-        cache: 'no-cache',
-        credentials: 'same-origin',
-        headers:{
-            'Content-Type': 'application/json'
-        },
-        redirect: 'follow',
-        referrerPolicy: 'no-referrer',
-        body: JSON.stringify(data)
-    });
-    return response.json();
-}
-
-//Funcion para convertir de segundos a minutos y ahoras
+//Funcion para mostrar los segundos como h:mm:ss
 function convertSec(sec){
-    if(sec < 60){
-        return parseFloat(sec).toFixed(2) + ' seconds';
-    }else if(sec > 60){
-        return parseFloat((sec / 60)).toFixed(2)  + ' minutes';
-    }else if((sec / 60) >= 60){
-        return parseFloat(((sec / 60) / 60)).toFixed(2)  + ' hours';
-    }
-}
-
-//Funcion para el anuncio de carga
-let anCicle;
-let currentTitle = titlePage.innerHTML;
-let anCount = 0;
-function isLoading(activar ,tagElement, durationMsec){
-    if(activar){
-        anCicle= setInterval(()=>{
-            tagElement.parentNode.style.visibility = "visible";
-            tagElement.style.animationDuration = '2.5s';
-            tagElement.style.animationName = 'headShake';
-            tagElement.style.animationIterationCount = 'infinite';
-            if(anCount == 0){
-            //Primera animacion
-                tagElement.innerHTML = 'Loading...';
-                anCount = 1;
-            }else if(anCount == 1){
-                //Segunda animacion
-                if(currentTitle.includes('Video')){
-                    tagElement.innerHTML = 'Wait a few minutes...';
-                }else{
-                    tagElement.innerHTML = 'Wait a few seconds...';
-                }
-                
-                anCount = 2;
-            }else{
-            //Tercera animacion
-                tagElement.innerHTML = currentTitle;
-                anCount = 0;
-            }
-        },durationMsec)
-    }else{
-        tagElement.innerHTML = 'Finished';
-        tagElement.style.color = 'green';
-        anCount = 0;
-        setTimeout(()=> {
-            tagElement.innerHTML = currentTitle;
-            tagElement.style.animationIterationCount = '';
-            tagElement.style.animationDuration = '';
-            tagElement.style.animationName = '';
-            tagElement.style.color = '';
-            tagElement.parentNode.style.visibility = "";
-        },2000)
-        
-        clearInterval(anCicle);
-    }
+    let total = Math.round(sec);
+    let hours = Math.floor(total / 3600);
+    let minutes = Math.floor(total % 3600 / 60);
+    let seconds = String(total % 60).padStart(2, '0');
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }

@@ -12,10 +12,10 @@
             </label>
 
             <form id="dataForm" action="/tools/videotoaudio" method="post" enctype="multipart/form-data">
-                {{#if isVideoTool}}
-                    <input type="file" name="file" id="convertFile" accept=".mkv, .mp4, .avi, .wmv, .mov" size="500000000">{{!--500mb--}}
+                {{#if isVideoInput}}
+                    <input type="file" name="file" id="convertFile" accept=".mkv, .mp4, .avi, .wmv, .mov">{{!--500mb--}}
                 {{else}}
-                <input type="file" name="file" id="convertFile" accept=".mp3, .wma, .aac, .ogg, .flac" size="500000000">{{!--500mb--}}
+                    <input type="file" name="file" id="convertFile" accept=".mp3, .wma, .aac, .ogg, .flac">{{!--500mb--}}
                 {{/if}}
                 <div>
                     <label for="formatOp" id="formatOpBtn">Choose a format</label>
@@ -39,11 +39,14 @@
                 </div>
 
                 <div id="replaceBtn">
-                    <button type="button" class="btn btn-success disabledBtn" id="convertBtn">Convert to Audio</button>
+                    <button type="button" class="btn btn-success disabledBtn" id="convertBtn" disabled>{{#if isVideoTool}}Convert to Video{{else}}Convert to Audio{{/if}}</button>
+                    <a class="btn btn-success linkStyle" id="downloadBtn">Download file</a>
                 </div>
+                <button type="button" class="btn" id="convertOther">Convert other</button>
             </form>
         </div>
     </div>
 </div>
 
+<script src="/js/common.js"></script>
 <script src="/js/convertTools.js"></script>

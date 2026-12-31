@@ -1,23 +1,23 @@
-# Set the base image to Ubuntu
-FROM --platform=linux/amd64 node:latest
+FROM node:24-bookworm-slim
 
-# Instalando cosas necesarias del sistema
-RUN apt-get -y update; 
+# ffmpeg convierte los archivos, python es necesario para yt-dlp
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg python3 python3-pip ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN  apt-get -y install apt-utils; 
-
-#Instalando ffmpeg
-RUN apt-get install -y ffmpeg
-
-#Instalando dependencias
 WORKDIR /app
 
 COPY package*.json ./
+RUN npm ci --omit=dev
 
-RUN ls
-
-RUN npm install
+# YouTube cambia seguido. Si las descargas dejan de funcionar, reconstruye con:
+#   docker build --build-arg YTDLP_REFRESH=$(date +%s) -t dlmp3 .
+ARG YTDLP_REFRESH=0
+RUN echo "$YTDLP_REFRESH" && pip3 install --no-cache-dir --break-system-packages -U "yt-dlp[default]"
 
 COPY . ./
+RUN mkdir -p temp && chown node:node temp
+USER node
 
-CMD ["npm", "start"]
+EXPOSE 3000
+CMD ["node", "app.js"]
