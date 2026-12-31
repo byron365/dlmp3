@@ -1,6 +1,6 @@
 # DLmp3
 
-Página para descargar audio y video de YouTube y convertir archivos entre formatos.
+Página para descargar audio y video de YouTube, uno por uno, desde una playlist o desde una lista de enlaces, y convertir archivos entre formatos.
 
 ## Requisitos
 
@@ -37,6 +37,8 @@ pip install -U "yt-dlp[default]"
 | Variable | Por defecto |
 | --- | --- |
 | `PORT` | `3000` |
+| `MAX_JOBS`: trabajos al mismo tiempo, los demás esperan | `3` |
+| `MAX_VIDEOS`: límite de la descarga múltiple | `50` |
 | `YTDLP_PATH` | `yt-dlp` |
 | `FFMPEG_PATH` | `ffmpeg` |
 | `FFPROBE_PATH` | `ffprobe` |

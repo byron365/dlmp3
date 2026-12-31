@@ -4,7 +4,7 @@
   "description": "",
   "main": "app.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/app.test.js",
     "dev": "nodemon ./app.js",
     "start": "node ./app.js"
   },
@@ -16,7 +16,8 @@
     "express": "^4.22.3",
     "express-handlebars": "^10.0.2",
     "morgan": "^1.12.1",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.15"

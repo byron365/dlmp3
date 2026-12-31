@@ -11,7 +11,8 @@ const {YTDLP} = require('./Methods/youtube');
 
 //Inicializaciones y middlewares
 var port = process.env.PORT || '3000';
-app.use(morgan('dev'));
+//El navegador consulta el avance cada segundo, no vale la pena registrarlo
+app.use(morgan('dev', {skip: req => req.originalUrl.startsWith('/tools/status/')}));
 app.use(express.static(path.join(__dirname, './public')));
 app.use(express.urlencoded({extended:true}));
 app.use(express.json());

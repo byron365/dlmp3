@@ -5,6 +5,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+process.env.YTDLP_PATH = path.join(__dirname, 'fake-ytdlp.js'); //Imita a yt-dlp, asi no se depende de internet
 const app = require('../app');
 const youtube = require('../Methods/youtube');
 const storage = require('../Methods/storage');
@@ -46,10 +47,22 @@ async function upload(file, format, name = file){
     created.push(data.id);
     return data;
 }
-const convert = async (...args) => post('/tools/convertfile', await upload(...args));
+
+//Espera a que termine el trabajo y retorna su estado final
+async function finish(data, onStatus = () => {}){
+    if(data.errors) return {state: 'error', error: data.errors[0].error};
+    created.push(data.id);
+    while(true){
+        const status = await fetch(`${base}/tools/status/${data.id}`).then(r => r.json());
+        onStatus(status);
+        if(status.state !== 'working') return status;
+        await new Promise(r => setTimeout(r, 20));
+    }
+}
+const convert = async (...args) => finish(await post('/tools/convertfile', await upload(...args)));
 
 test('las paginas cargan', async ()=>{
-    for(const url of ['/home', '/tools/yttoaudio', '/tools/yttovideo', '/tools/videotoaudio', '/tools/videotovideo', '/tools/audiotoaudio']){
+    for(const url of ['/home', '/tools/yttoaudio', '/tools/yttovideo', '/tools/multifile', '/tools/videotoaudio', '/tools/videotovideo', '/tools/audiotoaudio']){
         assert.equal((await fetch(base + url)).status, 200, url);
     }
     assert.equal((await fetch(`${base}/no-existe`)).status, 404);
@@ -60,7 +73,7 @@ for(const [input, formats] of [['video.avi', [...videoFormats, ...audioFormats]]
     for(const format of formats){
         test(`convierte ${input} a ${format}`, async ()=>{
             const data = await convert(input, format, 'canción ñandú.x');
-            assert.equal(data.errors, undefined);
+            assert.equal(data.state, 'done', data.error);
             const res = await fetch(`${base}/tools/downloadFile/${data.id}`);
             assert.equal(res.status, 200);
             assert.ok(decodeURIComponent(res.headers.get('content-disposition')).includes(`canción ñandú.${format}`));
@@ -74,13 +87,13 @@ for(const [input, formats] of [['video.avi', [...videoFormats, ...audioFormats]]
 }
 
 test('convierte videos sin sonido', async ()=>{
-    assert.equal((await convert('mudo.mp4', 'mkv')).errors, undefined);
-    assert.match((await convert('mudo.mp4', 'mp3')).errors[0].error, /no audio/);
+    assert.equal((await convert('mudo.mp4', 'mkv')).state, 'done');
+    assert.match((await convert('mudo.mp4', 'mp3')).error, /no audio/);
 });
 
 test('rechaza archivos que no son multimedia', async ()=>{
-    assert.match((await convert('basura.mp4', 'mp3')).errors[0].error, /not a valid/);
-    assert.match((await convert('lista.mp4', 'mp3')).errors[0].error, /not a valid/);
+    assert.match((await convert('basura.mp4', 'mp3')).error, /not a valid/);
+    assert.match((await convert('lista.mp4', 'mp3')).error, /not a valid/);
 });
 
 test('los datos incorrectos no tumban el servidor', async ()=>{
@@ -103,15 +116,15 @@ test('no se puede leer ni borrar fuera de la carpeta temporal', async ()=>{
 
 test('el nombre del archivo no puede salir de su carpeta', async ()=>{
     const data = await upload('audio.flac', 'mp3');
-    const done = await post('/tools/convertfile', {...data, originalname: '../../../fuera'});
-    assert.ok((await storage.findResult(done.id)).startsWith(storage.jobDir(done.id)));
+    const done = await finish(await post('/tools/convertfile', {...data, originalname: '../../../fuera'}));
+    assert.ok((await storage.findResults(done.id))[0].startsWith(storage.jobDir(done.id)));
     assert.ok(Buffer.byteLength(storage.safeName('日本'.repeat(200))) <= 200);
 });
 
 test('la limpieza borra lo viejo y respeta lo que esta en proceso', async ()=>{
     const job = await storage.createJob();
     const old = new Date(Date.now() - 3600000);
-    await storage.withJob(job.id, async ()=>{
+    await storage.hold(job.id, async ()=>{
         fs.utimesSync(job.dir, old, old);
         await CleanUp(60000);
         assert.ok(fs.existsSync(job.dir));
@@ -140,4 +153,64 @@ test('ordena las calidades sin repetir', ()=>{
         {vcodec: 'none', acodec: 'opus'},
         {height: 1280, width: 720, vcodec: 'avc1'}
     ]), [{height: 1280, label: '720p'}, {height: 1080, label: '1080p'}, {height: 360, label: '360p'}]);
+});
+
+test('la descarga informa el avance sin retroceder', async ()=>{
+    for(const [url, format] of [['/tools/dlAudio', 'mp3'], ['/tools/dlVideo', 'mp4']]){
+        const seen = [];
+        const data = await post(url, {url: 'https://youtu.be/aaaaaaaaaaa', format, calidad: '360'});
+        const status = await finish(data, s => s.step === 'Downloading' && seen.push(s.percent));
+        assert.equal(status.state, 'done', status.error);
+        assert.ok(seen.some(p => p > 0 && p < 100), `avance: ${seen}`);
+        assert.deepEqual(seen, [...seen].sort((a, b) => a - b));
+        assert.ok((await storage.findResults(data.id))[0].endsWith(`Video aaaaaaaaaaa.${format}`));
+    }
+});
+
+test('cancelar detiene el proceso y borra sus archivos', async ()=>{
+    const data = await post('/tools/dlAudio', {url: 'https://youtu.be/lentolentol', format: 'mp3'});
+    await new Promise(r => setTimeout(r, 300));
+    await fetch(`${base}/tools/deleteFile/${data.id}`, {method: 'DELETE'});
+    assert.equal((await finish(data)).state, 'canceled');
+    assert.ok(!fs.existsSync(storage.jobDir(data.id)));
+});
+
+test('descarga multiple: sigue aunque uno falle y entrega un zip', async ()=>{
+    const data = await post('/tools/dlMulti', {videos: ['aaaaaaaaaaa', 'privadopriv', 'bbbbbbbbbbb', 'repetidorep', 'repetidore2'], format: 'mp3'});
+    const status = await finish(data);
+    assert.equal(status.state, 'done', status.error);
+    assert.deepEqual(status.items.map(i => i.state), ['done', 'error', 'done', 'done', 'done']);
+    assert.match(status.items[1].error, /private/);
+
+    const zip = path.join(dir, 'todo.zip');
+    const res = await fetch(`${base}/tools/downloadFile/${data.id}`);
+    assert.match(res.headers.get('content-disposition'), /dlmp3\.zip/);
+    fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
+    const names = cp.execFileSync('python3', ['-c', 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print("\\n".join(z.namelist()))', zip]).toString().trim().split('\n');
+    assert.deepEqual(names.sort(), ['Mismo titulo (2).mp3', 'Mismo titulo.mp3', 'Video aaaaaaaaaaa.mp3', 'Video bbbbbbbbbbb.mp3']);
+
+    assert.match((await fetch(`${base}/tools/downloadFile/${data.id}/2`)).headers.get('content-disposition'), /bbbbbbbbbbb/);
+    assert.equal((await fetch(`${base}/tools/downloadFile/${data.id}/1`)).status, 404);
+});
+
+test('descarga multiple: rechaza datos incorrectos', async ()=>{
+    for(const videos of [undefined, [], 'aaaaaaaaaaa', ['--exec=ls'], [{}], Array.from({length: 51}, (_, i) => `video${String(i).padStart(6, '0')}`)]){
+        assert.ok((await post('/tools/dlMulti', {videos, format: 'mp3'})).errors, JSON.stringify(videos));
+    }
+    assert.match((await finish(await post('/tools/dlMulti', {videos: ['privadopriv'], format: 'mp3'}))).error, /None of the videos/);
+});
+
+test('reconoce playlists y varios enlaces', async ()=>{
+    const list = await post('/tools/getlist', {links: 'https://www.youtube.com/playlist?list=PLprueba'});
+    assert.deepEqual(list.videos.map(v => v.id), ['aaaaaaaaaaa', 'bbbbbbbbbbb']); //Sin el video privado
+    assert.equal(list.limit, 50); //La lista de prueba dice tener 120
+
+    //Un solo enlace que trae lista se expande, varios no
+    const link = id => `https://www.youtube.com/watch?v=${id}&list=PLprueba&index=2`;
+    assert.equal((await post('/tools/getlist', {links: link('ccccccccccc')})).videos.length, 2);
+    const many = await post('/tools/getlist', {links: `${link('ccccccccccc')}\n${link('ddddddddddd')}\nhola\n${link('ccccccccccc')}`});
+    assert.deepEqual(many.videos.map(v => v.id), ['ccccccccccc', 'ddddddddddd']);
+    assert.deepEqual(many.invalid, ['hola']);
+    assert.ok((await post('/tools/getlist', {links: 'hola'})).errors);
+    assert.ok((await post('/tools/getlist', {})).errors);
 });

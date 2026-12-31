@@ -254,6 +254,77 @@ nav{
     animation-name: rotate;
 }
 
+#progressCnt{
+    display: none;
+    width: 80vw;
+    max-width: 400px;
+    margin: 0 auto;
+}
+.progress-bar{
+    background-color: #c56cf0;
+}
+#cancelBtn, .multiActions .cancel{
+    background-color: #ff4d4d;
+    color: white;
+}
+#cancelBtn{
+    margin-top: 1.5rem;
+}
+
+/*Estilos de la descarga multiple*/
+.multiStep{
+    display: none;
+    padding-bottom: 2rem;
+}
+.multiStep.active{
+    display: block;
+}
+.multiActions{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 1rem 0;
+}
+.multiActions > *{
+    flex: 1 1 140px;
+}
+.multiActions select{
+    margin-right: 0 !important;
+}
+.multiActions .main{
+    background-color: #c56cf0;
+    color: white;
+}
+.multiActions .main:disabled{
+    background-color: #ff4d4d;
+}
+.videoItem{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(0,0,0,.125);
+}
+.videoItem .info{
+    flex: 1;
+    min-width: 0;
+}
+.videoItem .title{
+    overflow-wrap: anywhere;
+}
+.videoItem .detail{
+    font-size: small;
+    color: #6c757d;
+}
+.videoItem .detail.error{
+    color: #b02a37;
+}
+.videoItem .progress{
+    height: 6px;
+    margin-top: 5px;
+}
+
 @keyframes rotate {
     from{
         transform: rotate(0deg);

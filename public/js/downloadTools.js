@@ -26,7 +26,7 @@ url.addEventListener('keydown', ev =>{
 reqButton.addEventListener('click', async ()=>{
     hideError();
     reqButton.disabled = true;
-    isLoading(true, 'Loading...');
+    showLoading('Loading');
     try{
         data.url = url.value.trim();
         let {info} = await reqFunction('/tools/getinfo', 'POST', data);
@@ -36,7 +36,7 @@ reqButton.addEventListener('click', async ()=>{
         showError(e.message);
         reqButton.disabled = false;
     }
-    isLoading(false);
+    hideLoading();
 })
 
 //Mostrando informacion
@@ -78,37 +78,31 @@ formatOp.addEventListener('change',()=>{
 preDownloadBtn.addEventListener('click', async ()=>{
     hideError();
     preDownloadBtn.disabled = true;
-    isLoading(true, 'Processing...');
     try{
         data.format = formatOp.value;
         if(isVideoTool) data.calidad = calidadOp.value;
-        result = await reqFunction(isVideoTool ? '/tools/dlVideo' : '/tools/dlAudio', 'POST', data);
-
-        showWarning('');
-        preDownloadBtn.style.display = 'none';
-        formatOp.style.display = 'none';
-        if(isVideoTool) calidadOp.style.display = 'none';
-        downloadBtn.style.display = 'inline-block';
-        downloadOther.style.display = 'inline-block';
-        downloadBtn.setAttribute('href', `/tools/downloadFile/${result.id}`);
+        let {id} = await reqFunction(isVideoTool ? '/tools/dlVideo' : '/tools/dlAudio', 'POST', data);
+        result = await waitJobOnScreen(id);
+        if(result) showDownload();
     }catch(e){
         showError(e.message);
-        preDownloadBtn.disabled = false;
     }
-    isLoading(false);
+    preDownloadBtn.disabled = false;
+    hideLoading();
 })
+
+function showDownload(){
+    showWarning('');
+    preDownloadBtn.style.display = 'none';
+    formatOp.style.display = 'none';
+    if(isVideoTool) calidadOp.style.display = 'none';
+    downloadBtn.style.display = 'inline-block';
+    downloadOther.style.display = 'inline-block';
+    downloadBtn.setAttribute('href', `/tools/downloadFile/${result.id}`);
+}
 
 //Evento para mandar la solicitud de eliminacion al precionar descargar otro
 downloadOther.addEventListener('click', async ()=>{
-    await reqFunction(`/tools/deleteFile/${result.id}`, 'DELETE').catch(() => {});
+    await cancelJob(result.id);
     location.reload();
 })
-
-//Funcion para mostrar los segundos como h:mm:ss
-function convertSec(sec){
-    let total = Math.round(sec);
-    let hours = Math.floor(total / 3600);
-    let minutes = Math.floor(total % 3600 / 60);
-    let seconds = String(total % 60).padStart(2, '0');
-    return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
-}

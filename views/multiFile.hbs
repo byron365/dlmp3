@@ -1,0 +1,73 @@
+{{>errores}}
+{{>warning}}
+{{>processingScreen text=toolTitle}}
+<div class="mainCnt">
+    <h2>{{toolTitle}}</h2>
+
+    <div class="reqNresCnt">
+        {{!--Paso 1: ingresar los enlaces--}}
+        <div class="multiStep active" id="linksStep">
+            <label for="links" class="form-label">Playlist link, or one video link per line (up to {{limit}})</label>
+            <textarea class="form-control" id="links" rows="6" placeholder="https://www.youtube.com/playlist?list=...&#10;https://youtu.be/..."></textarea>
+            <div class="multiActions">
+                <button type="button" class="btn main" id="findBtn" disabled>Find videos</button>
+            </div>
+        </div>
+
+        {{!--Paso 2: elegir los videos y el formato--}}
+        <div class="multiStep" id="chooseStep">
+            <label class="videoItem">
+                <input type="checkbox" class="form-check-input" id="selectAll" checked>
+                <strong class="info" id="selectedCount"></strong>
+            </label>
+            <div id="videoList"></div>
+            <div class="multiActions">
+                <select id="formatOp" class="form-select" aria-label="Format">
+                    <optgroup label="Audio">
+                        <option value="mp3">mp3</option>
+                        <option value="wma">wma</option>
+                        <option value="aac">aac</option>
+                        <option value="ogg">ogg</option>
+                        <option value="flac">flac</option>
+                    </optgroup>
+                    <optgroup label="Video">
+                        <option value="mp4">mp4</option>
+                        <option value="avi">avi</option>
+                        <option value="wmv">wmv</option>
+                        <option value="mov">mov</option>
+                        <option value="mkv">mkv</option>
+                    </optgroup>
+                </select>
+                <select id="calidadOp" class="form-select" aria-label="Quality" hidden>
+                    <option value="1080">Up to 1080p</option>
+                    <option value="720">Up to 720p</option>
+                    <option value="480">Up to 480p</option>
+                    <option value="360">Up to 360p</option>
+                    <option value="">Best quality</option>
+                </select>
+            </div>
+            <div class="multiActions">
+                <button type="button" class="btn btn-outline-secondary startOver">Back</button>
+                <button type="button" class="btn main" id="startBtn">Download</button>
+            </div>
+        </div>
+
+        {{!--Paso 3: avance y descarga--}}
+        <div class="multiStep" id="progressStep">
+            <p class="mb-2" id="totalLabel"></p>
+            <div class="progress">
+                <div class="progress-bar" id="totalBar" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="multiActions">
+                <button type="button" class="btn cancel" id="cancelMulti">Cancel</button>
+                <a class="btn main" id="downloadAll" hidden>Download all (.zip)</a>
+                <button type="button" class="btn btn-outline-secondary startOver" id="multiOther" hidden>Download other</button>
+            </div>
+            <div id="progressList"></div>
+        </div>
+    </div>
+</div>
+
+{{!--Scripts--}}
+<script src="/js/common.js"></script>
+<script src="/js/multiTools.js"></script>

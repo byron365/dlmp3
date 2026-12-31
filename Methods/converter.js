@@ -50,7 +50,7 @@ const copyAudio = {
 async function probe(input){
     let data;
     try{
-        data = JSON.parse(await run(FFPROBE, ['-v', 'error', ...safeInput, '-show_streams', '-of', 'json', input]));
+        data = JSON.parse(await run(FFPROBE, ['-v', 'error', ...safeInput, '-show_streams', '-show_format', '-of', 'json', input]));
     }catch(e){
         if(e.code === 'ENOENT') throw e;
         throw new UserError('The file is damaged or is not a valid audio or video');
@@ -60,7 +60,8 @@ async function probe(input){
     return {
         audio: streams.find(s => s.codec_type === 'audio'),
         video: streams.find(s => s.codec_type === 'video' && !isCover(s)),
-        cover: streams.find(isCover)
+        cover: streams.find(isCover),
+        duration: Number(data.format?.duration) || 0
     };
 }
 
@@ -69,10 +70,12 @@ async function probe(input){
 * cover: imagen de portada para mp3 y flac
 * metadata: etiquetas como title y artist
 * keepVideo: codecs de video extra que se pueden copiar a mp4 sin recomprimir
+* onProgress: recibe el paso y el porcentaje, signal: permite cancelar
 */
-async function ConvertMedia(input, output, format, {cover, metadata = {}, keepVideo = []} = {}){
+async function ConvertMedia(input, output, format, {cover, metadata = {}, keepVideo = [], onProgress = () => {}, signal} = {}){
+    onProgress('Converting', 0);
     const media = await probe(input);
-    const args = ['-nostdin', '-y', '-v', 'error', ...safeInput, '-i', input];
+    const args = ['-nostdin', '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1', ...safeInput, '-i', input];
 
     if(audioFormats.includes(format)){
         if(!media.audio) throw new UserError('This file has no audio');
@@ -105,7 +108,11 @@ async function ConvertMedia(input, output, format, {cover, metadata = {}, keepVi
         if(value) args.push('-metadata', `${key}=${value}`);
     }
 
-    await run(FFMPEG, [...args, output]);
+    await run(FFMPEG, [...args, output], {signal, onLine: line => {
+        //ffmpeg reporta cuantos microsegundos del archivo lleva procesados
+        const time = /^out_time_us=(\d+)/.exec(line);
+        if(time && media.duration) onProgress('Converting', Math.min(time[1] / 1e4 / media.duration, 99));
+    }});
 }
 
 module.exports = {ConvertMedia, probe, audioFormats, videoFormats, FFMPEG};
